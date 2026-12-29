@@ -1,0 +1,27 @@
+name: Build and test
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm run check
+      - run: npm test
+      - run: go test ./...
+      - run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.0-win-x64.exe .
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sunset-Developer-Hub-Windows-x64
+          path: Sunset-Developer-Hub-0.1.0-win-x64.exe

@@ -1,2 +1,53 @@
-# sunset-developer-hub
-Windows-first Sunset OS simulator, firmware and hardware developer workstation.
+# Sunset Developer Hub 0.1.0
+
+Windows-first, offline portable desktop workstation for Sunset. The executable contains the full application and uses the Windows system WebView2 runtime; no Node, Go or Python installation is needed for simulation or serial monitoring. This release uses Go + WebView2 rather than Tauri because the development host is macOS and a portable Windows binary can be cross-built without MSVC/Rust. The UI and backend are platform-neutral; only the native window adapter is Windows-specific. macOS/Linux currently have browser development mode, not native distribution builds.
+
+## Run
+Download the Windows x64 executable and launch it. Windows 10/11 with Microsoft Edge WebView2 Runtime required (normally already installed). The binary is unsigned; Windows may present a publisher warning. Verify the supplied SHA-256 before running. It does not require administrator access. No remote service, account or AI usage required. Extensions are saved in the user's configuration directory.
+
+## First release
+- Behavioral Sunset OS simulator, CYD 480x320 and custom 1280x720 profiles, clickable touch UI, directional/selection/home/back/power/volume controls and keyboard navigation.
+- Virtual GPIO, SD, battery, brightness, volume, Wi-Fi/Bluetooth/link, synthetic CPU/RAM/storage, fault injection, self-test, crash and recovery.
+- Declarative JSON app studio with immediate preview, package installation/launch/removal, manifest export.
+- Native serial enumeration, connect at supported baud rates, read/write text, export physical serial output. A port is never automatically identified as Sunset. Opening a serial port may reset a development board.
+- Firmware file staging in simulated mode; separate physical ESP32 programming path for CYD/DevKit with esptool v5+ installed in PATH, actual detected port, explicit 4 KiB aligned offset and typed confirmation. Uses chip identification before attempting a write. Know the image and build-specific offset; do not guess. Chip identification isn't board identity. No custom PCB flashing, real recovery, automatic offsets or real coprocessor updates yet.
+- Logs and diagnostic JSON export; real serial output does not masquerade as synthetic telemetry.
+
+Simulator is not cycle-accurate and does not compile or run ESP-IDF/CYD firmware, decode media or execute arbitrary SDK code. App SDK is an intentionally constrained preview contract, not a production firmware ABI. Real-device telemetry/GPIO/extension transfer need a versioned firmware RPC protocol and hardware validation. The engineering handover is not a manufacturing release.
+
+## Build
+Install Go 1.25+ and Node 22+ (Node is only needed for frontend tests). From the repository root:
+
+```sh
+npm test
+npm run check
+go test ./...
+go build -o sunset-hub .
+```
+
+Windows PowerShell x64 portable build:
+```powershell
+$env:GOOS="windows"
+$env:GOARCH="amd64"
+$env:CGO_ENABLED="0"
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.0-win-x64.exe .
+```
+
+On macOS/Linux: run `go run . -browser` to start the locally authenticated backend and open the default browser. Stop it with Ctrl+C. Serial enumeration depends on OS drivers and permissions.
+
+## Architecture
+- `ui/model.js`: pure virtual hardware/state transitions and SDK manifest validation, no native API calls.
+- `ui/app.js`: UI, user intent, native bridge API; all external content rendered as escaped text.
+- `internal/bridge`: real serial and optional esptool subprocess, port validation, bounded buffers, local persistence. No generic shell command endpoint.
+- `main.go`: embedded assets, random loopback port and random per-run token, origin/host checks, static CSP.
+- `desktop_windows.go`: WebView2 adapter; `desktop_other.go`: browser development adapter. Future native macOS/Linux adapters can use WKWebView/WebKitGTK or a cross-platform shell while keeping UI/bridge intact.
+- `tests/`: deterministic frontend tests; Go backend tests cover local token/origin/host checks and firmware input validation.
+
+## Engineering references
+- [Sunset OS](https://github.com/MRHWCKRR/Sunset) commit 44d317678c2b9742f1bfc0f37b64e287daa6ec69, CYD v0.4.3
+- [Sunset Dashboard](https://github.com/MRHWCKRR/Sunset-dashboard) commit 63f7d6f, existing media converter (not bundled)
+- Sunset_Engineering_Handover.zip, Library version 11 (2026-12-28): START_HERE, Expansion_actual.csv, Audit_summary and controls update.
+- Sunset_Feature_Feasibility_Research.md, 2026-12-29: P4 host, RP2350 instruments, C6 wireless, audio ESP32, capability broker and desktop mock HAL.
+- See docs/architecture.md for milestones and known limits.
+
+Third-party libraries: go-webview2 (MIT), go-winloader (MIT), go.bug.st/serial (BSD-3-Clause), golang.org/x/sys (BSD-3-Clause); see THIRD_PARTY_NOTICES.txt. WebView2 runtime and esptool are separate dependencies.
