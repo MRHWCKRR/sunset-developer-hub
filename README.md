@@ -1,4 +1,4 @@
-# Sunset Developer Hub 0.1.2
+# Sunset Developer Hub 0.1.3
 
 Cross-platform, offline portable desktop workstation for Sunset. The executable contains the full application and uses the Windows system WebView2 runtime; no Node, Go or Python installation is needed for simulation or serial monitoring. This release uses Go + WebView2 rather than Tauri because the development host is macOS and a portable Windows binary can be cross-built without MSVC/Rust. The UI and backend are platform-neutral; Native adapters use WebView2 on Windows and Cocoa/WKWebView on macOS. Linux still has browser development mode.
 
@@ -38,7 +38,7 @@ Windows PowerShell x64 portable build:
 $env:GOOS="windows"
 $env:GOARCH="amd64"
 $env:CGO_ENABLED="0"
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.2-win-x64.exe .
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.3-win-x64.exe .
 ```
 
 macOS native app bundle (install Xcode Command Line Tools first):
@@ -56,7 +56,7 @@ For Linux x64, extract the tar.gz and run `./sunset-developer-hub -browser` in a
 
 1. Update the version in `package.json`, the UI version, macOS Info.plist (including its build number) and create `docs/releases/vX.Y.Z.md`.
 2. Commit the release and push main.
-3. Create and push a matching Git tag, e.g. `git tag v0.1.2 && git push origin v0.1.2`.
+3. Create and push a matching Git tag, e.g. `git tag v0.1.3 && git push origin v0.1.3`.
 4. The Publish GitHub release workflow builds all five packages, checks that every expected download exists, then publishes a Latest release. GitHub generates the source archives itself. Existing releases are never overwritten.
 
 ## Architecture

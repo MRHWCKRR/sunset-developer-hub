@@ -52,7 +52,7 @@
     self.web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
     self.web.navigationDelegate = self;
     self.web.UIDelegate = self;
-    self.web.underPageBackgroundColor = [NSColor colorWithSRGBRed:0.067 green:0.078 blue:0.098 alpha:1];
+    self.web.underPageBackgroundColor = [NSColor colorWithSRGBRed:0.090 green:0.098 blue:0.118 alpha:1];
     NSRect available = NSScreen.mainScreen.visibleFrame;
     NSRect frame = NSMakeRect(0, 0, MIN(1440, available.size.width - 40), MIN(900, available.size.height - 40));
     self.window = [[NSWindow alloc] initWithContentRect:frame

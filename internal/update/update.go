@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const Version = "0.1.2"
+const Version = "0.1.3"
 const Repository = "MRHWCKRR/sunset-developer-hub"
 const Limit = 128 << 20
 const Marker = "<!-- sunset-update-v1:"
