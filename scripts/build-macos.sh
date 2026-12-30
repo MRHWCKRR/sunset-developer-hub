@@ -2,6 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' packaging/macos/Info.plist)"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version" >&2; exit 2; }
 ARCH="${1:-universal}"
 DEST="${2:-$ROOT/dist}"
 mkdir -p "$DEST"
@@ -36,7 +38,9 @@ plutil -lint "$APP/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 lipo -archs "$APP/Contents/MacOS/SunsetDeveloperHub"
-NAME="Sunset-Developer-Hub-0.1.1-macOS-$ARCH"
+LABEL="$ARCH"
+[[ "$ARCH" != amd64 ]] || LABEL=x64
+NAME="Sunset-Developer-Hub-$VERSION-macOS-$LABEL"
 # ditto preserves executable permissions and the app bundle's signature.
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$DEST/$NAME.zip"
 ditto "$APP" "$DEST/$NAME.app"

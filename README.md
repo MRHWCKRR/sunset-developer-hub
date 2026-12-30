@@ -2,10 +2,16 @@
 
 Cross-platform, offline portable desktop workstation for Sunset. The executable contains the full application and uses the Windows system WebView2 runtime; no Node, Go or Python installation is needed for simulation or serial monitoring. This release uses Go + WebView2 rather than Tauri because the development host is macOS and a portable Windows binary can be cross-built without MSVC/Rust. The UI and backend are platform-neutral; Native adapters use WebView2 on Windows and Cocoa/WKWebView on macOS. Linux still has browser development mode.
 
-## Run
-Download the Windows x64 executable and launch it. Windows 10/11 with Microsoft Edge WebView2 Runtime required (normally already installed). The binary is unsigned; Windows may present a publisher warning. Verify the supplied SHA-256 before running. It does not require administrator access. No remote service, account or AI usage required. Extensions are saved in the user's configuration directory.
+## Downloads
 
-On macOS 13+, extract the Apple Silicon or Universal ZIP and open Sunset Developer Hub.app. No external runtime is required. The app is ad-hoc signed, not Apple-notarized; macOS may require explicit local approval in System Settings > Privacy & Security. For ESP32 programming, esptool must be installed separately and visible in PATH.
+**[Download the latest release](https://github.com/MRHWCKRR/sunset-developer-hub/releases/latest)**
+
+Each release contains Windows x86, Windows x64, macOS ARM64, macOS Intel x64, Linux x64, and GitHub-generated source archives. Linux is currently a browser-backed preview. The repository remains private; releases are visible to users with access.
+
+## Run
+Download the Windows x86 or x64 ZIP, extract it and launch SunsetDeveloperHub.exe. Windows 10/11 with Microsoft Edge WebView2 Runtime required (normally already installed). The binary is unsigned; Windows may present a publisher warning. Verify the supplied SHA-256 before running. It does not require administrator access. No remote service, account or AI usage required. Extensions are saved in the user's configuration directory.
+
+On macOS 13+, extract the Apple Silicon or Intel ZIP and open Sunset Developer Hub.app. No external runtime is required. The app is ad-hoc signed, not Apple-notarized; macOS may require explicit local approval in System Settings > Privacy & Security. For ESP32 programming, esptool must be installed separately and visible in PATH.
 
 ## First release
 - Behavioral Sunset OS simulator, CYD 480x320 and custom 1280x720 profiles, clickable touch UI, directional/selection/home/back/power/volume controls and keyboard navigation.
@@ -43,6 +49,15 @@ macOS native app bundle (install Xcode Command Line Tools first):
 ```
 
 On macOS/Linux, for browser development mode: run `go run . -browser` to start the locally authenticated backend and open the default browser. Stop it with Ctrl+C. Serial enumeration depends on OS drivers and permissions.
+
+For Linux x64, extract the tar.gz and run `./sunset-developer-hub -browser` in a terminal. Keep it open until finished.
+
+## Publishing a release
+
+1. Update the version in `package.json`, the UI version, macOS Info.plist (including its build number) and create `docs/releases/vX.Y.Z.md`.
+2. Commit the release and push main.
+3. Create and push a matching Git tag, e.g. `git tag v0.1.2 && git push origin v0.1.2`.
+4. The Publish GitHub release workflow builds all five packages, checks that every expected download exists, then publishes a Latest release. GitHub generates the source archives itself. Existing releases are never overwritten.
 
 ## Architecture
 - `ui/model.js`: pure virtual hardware/state transitions and SDK manifest validation, no native API calls.
