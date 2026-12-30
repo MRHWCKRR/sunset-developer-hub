@@ -6,12 +6,12 @@ Cross-platform, offline portable desktop workstation for Sunset. The executable 
 
 **[Download the latest release](https://github.com/MRHWCKRR/sunset-developer-hub/releases/latest)**
 
-Each release contains Windows x86, Windows x64, macOS ARM64, macOS Intel x64, Linux x64, and GitHub-generated source archives. Linux is currently a browser-backed preview. The repository remains private; releases are visible to users with access.
+Each release contains Windows x86, Windows x64, macOS ARM64 DMG, macOS Intel x64 DMG, Linux x64, and GitHub-generated source archives. Linux is currently a browser-backed preview. The repository remains private; releases are visible to users with access.
 
 ## Run
 Download the Windows x86 or x64 ZIP, extract it and launch SunsetDeveloperHub.exe. Windows 10/11 with Microsoft Edge WebView2 Runtime required (normally already installed). The binary is unsigned; Windows may present a publisher warning. Verify the supplied SHA-256 before running. It does not require administrator access. No remote service, account or AI usage required. Extensions are saved in the user's configuration directory.
 
-On macOS 13+, extract the Apple Silicon or Intel ZIP and open Sunset Developer Hub.app. No external runtime is required. The app is ad-hoc signed, not Apple-notarized; macOS may require explicit local approval in System Settings > Privacy & Security. For ESP32 programming, esptool must be installed separately and visible in PATH.
+On macOS 13+, open the Apple Silicon or Intel DMG, drag Sunset Developer Hub.app into Applications, eject the disk image, and launch the installed app. No external runtime is required. The app is ad-hoc signed, not Apple-notarized; macOS may require explicit local approval in System Settings > Privacy & Security. For ESP32 programming, esptool must be installed separately and visible in PATH.
 
 ## First release
 - Behavioral Sunset OS simulator, CYD 480x320 and custom 1280x720 profiles, clickable touch UI, directional/selection/home/back/power/volume controls and keyboard navigation.

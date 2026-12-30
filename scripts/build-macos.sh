@@ -41,8 +41,9 @@ lipo -archs "$APP/Contents/MacOS/SunsetDeveloperHub"
 LABEL="$ARCH"
 [[ "$ARCH" != amd64 ]] || LABEL=x64
 NAME="Sunset-Developer-Hub-$VERSION-macOS-$LABEL"
-# ditto preserves executable permissions and the app bundle's signature.
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$DEST/$NAME.zip"
+# The release package is a drag-to-Applications disk image. The app is also
+# retained locally for development and signature validation.
 ditto "$APP" "$DEST/$NAME.app"
-shasum -a 256 "$DEST/$NAME.zip" | sed "s|$DEST/||" > "$DEST/$NAME.sha256"
-echo "Built $DEST/$NAME.zip"
+"$ROOT/scripts/package-macos-dmg.sh" "$APP" "$DEST/$NAME.dmg"
+shasum -a 256 "$DEST/$NAME.dmg" | sed "s|$DEST/||" > "$DEST/$NAME.sha256"
+echo "Built $DEST/$NAME.dmg"

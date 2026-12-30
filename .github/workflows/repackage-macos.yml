@@ -1,0 +1,72 @@
+name: Convert existing macOS release to DMG
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag to repackage (vX.Y.Z)'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: sunset-repackage-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  repackage:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify the existing release builds
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          VERSION="${TAG#v}"
+          mkdir -p existing diskimages
+          for architecture in arm64 x64; do
+            name="Sunset-Developer-Hub-$VERSION-macOS-$architecture"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name.zip" --dir existing
+            mkdir "existing/$architecture"
+            ditto -x -k "existing/$name.zip" "existing/$architecture"
+            app="existing/$architecture/Sunset Developer Hub.app"
+            codesign --verify --strict "$app"
+            expected="$architecture"
+            [[ "$architecture" != x64 ]] || expected=x86_64
+            test "$(lipo -archs "$app/Contents/MacOS/SunsetDeveloperHub")" = "$expected"
+            ./scripts/package-macos-dmg.sh "$app" "diskimages/$name.dmg"
+          done
+      - name: Upload both DMGs, verify them, and replace the superseded ZIPs
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          for architecture in arm64 x64; do
+            name="Sunset-Developer-Hub-$VERSION-macOS-$architecture"
+            test -s "diskimages/$name.dmg"
+            gh release upload "$TAG" "diskimages/$name.dmg" --repo "$GITHUB_REPOSITORY"
+          done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets > diskimages/assets.json
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          assets = {a["name"]: a for a in json.load(open("diskimages/assets.json"))["assets"]}
+          for path in pathlib.Path("diskimages").glob("*.dmg"):
+              assert assets[path.name]["size"] == path.stat().st_size
+              digest = assets[path.name].get("digest")
+              if digest:
+                  assert digest == "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+          PY
+          # Only remove the old packaging after both verified replacements exist.
+          for architecture in arm64 x64; do
+            gh release delete-asset "$TAG" "Sunset-Developer-Hub-$VERSION-macOS-$architecture.zip" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > diskimages/notes.md
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("diskimages/notes.md")
+          s = p.read_text().replace("macOS-arm64.zip", "macOS-arm64.dmg").replace("macOS-x64.zip", "macOS-x64.dmg")
+          s = s.replace("Extract the archive and run the application.", "For macOS, open the DMG and drag Sunset Developer Hub into Applications. For Windows and Linux, extract the archive and run the application.")
+          p.write_text(s.rstrip() + "\n\n**macOS packaging update:** The same v0.1.1 applications are now provided as drag-to-Applications disk images. The applications are still ad-hoc signed and not Apple-notarized.\n")
+          PY
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file diskimages/notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | .name'

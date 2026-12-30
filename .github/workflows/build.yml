@@ -24,10 +24,6 @@ jobs:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sunset-Developer-Hub-Windows-x64
-          path: Sunset-Developer-Hub-0.1.1-win-x64.exe
   macos:
     runs-on: macos-latest
     steps:
@@ -42,9 +38,3 @@ jobs:
       - run: npm test
       - run: go test ./...
       - run: ./scripts/build-macos.sh universal
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sunset-Developer-Hub-macOS-universal
-          path: |
-            dist/*.zip
-            dist/*.sha256
