@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sunset.dev/developer-hub/internal/update"
 	"sync"
 	"time"
 )
@@ -30,13 +31,15 @@ type chunk struct {
 	data string
 }
 type Bridge struct {
-	mu      sync.Mutex
-	port    serial.Port
-	name    string
-	chunks  []chunk
-	seq     uint64
-	failure string
-	flash   bool
+	Update   *update.Manager
+	updating bool
+	mu       sync.Mutex
+	port     serial.Port
+	name     string
+	chunks   []chunk
+	seq      uint64
+	failure  string
+	flash    bool
 }
 
 func listPorts() ([]Port, error) {
@@ -73,7 +76,7 @@ func (b *Bridge) connect(name string, baud int) error {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.port != nil || b.flash {
+	if b.port != nil || b.flash || b.updating {
 		return errors.New("device is busy")
 	}
 	p, e := serial.Open(name, &serial.Mode{BaudRate: baud, DataBits: 8, Parity: serial.NoParity, StopBits: serial.OneStopBit})
@@ -162,12 +165,57 @@ func (b *Bridge) Handler(token, host string) http.Handler {
 			return
 		}
 		route := strings.TrimPrefix(r.URL.Path, "/api/")
-		get := route == "ports" || route == "poll" || route == "workspace" && r.Method == "GET"
+		get := route == "updates/status" || route == "ports" || route == "poll" || route == "workspace" && r.Method == "GET"
 		if (get && r.Method != "GET") || (!get && r.Method != "POST") {
 			respond(w, 405, map[string]string{"error": "method not allowed"})
 			return
 		}
 		switch route {
+		case "updates/status", "updates/check", "updates/download", "updates/preferences", "updates/install":
+			if b.Update == nil {
+				fail(w, errors.New("updater unavailable"))
+				return
+			}
+			switch route {
+			case "updates/check":
+				b.Update.Check()
+			case "updates/download":
+				b.Update.Download()
+			case "updates/preferences":
+				var v struct{ Auto bool }
+				if e := decode(r, &v); e != nil {
+					fail(w, e)
+					return
+				}
+				if e := b.Update.SetAuto(v.Auto); e != nil {
+					fail(w, e)
+					return
+				}
+			case "updates/install":
+				b.mu.Lock()
+				if b.flash || b.port != nil || b.updating {
+					b.mu.Unlock()
+					fail(w, errors.New("disconnect physical hardware and finish programming before restarting"))
+					return
+				}
+				b.updating = true
+				b.mu.Unlock()
+				if e := b.Update.Install(); e != nil {
+					b.mu.Lock()
+					b.updating = false
+					b.mu.Unlock()
+					fail(w, e)
+					return
+				}
+				respond(w, 200, b.Update.Status())
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				go func() { time.Sleep(500 * time.Millisecond); os.Exit(0) }()
+				return
+			}
+			respond(w, 200, b.Update.Status())
+
 		case "workspace":
 			path, e := os.UserConfigDir()
 			if e != nil {
@@ -324,7 +372,7 @@ func (b *Bridge) program(r *http.Request) (string, error) {
 		return "", e
 	}
 	b.mu.Lock()
-	if b.port != nil || b.flash {
+	if b.port != nil || b.flash || b.updating {
 		b.mu.Unlock()
 		return "", errors.New("disconnect serial monitor and wait for other programming to finish")
 	}

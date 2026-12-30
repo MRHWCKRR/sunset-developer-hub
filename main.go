@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"sunset.dev/developer-hub/internal/bridge"
+	"sunset.dev/developer-hub/internal/update"
 	"time"
 )
 
@@ -19,9 +20,19 @@ import (
 var content embed.FS
 
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "--sunset-apply-update" {
+		if e := update.Apply(os.Args[2], os.Args[3]); e != nil {
+			log.Print(e)
+			os.Exit(1)
+		}
+		return
+	}
 	browser := flag.Bool("browser", false, "serve the desktop workspace in the local default browser")
 	flag.Parse()
-	b := &bridge.Bridge{}
+	go func() { time.Sleep(5 * time.Second); update.Cleanup() }()
+	up := update.New()
+	up.Start()
+	b := &bridge.Bridge{Update: up}
 	defer b.Close()
 	l, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {

@@ -58,6 +58,16 @@ jobs:
           ./scripts/build-portable.sh linux amd64
           ./scripts/build-macos.sh arm64
           ./scripts/build-macos.sh amd64
+      - name: Sign release update manifest
+        if: steps.release.outputs.exists == 'false'
+        env:
+          SUNSET_UPDATE_SIGNING_KEY: ${{ secrets.SUNSET_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cp "docs/releases/$TAG.md" dist/release-notes.md
+          go run ./cmd/sign-release "$VERSION" dist >> dist/release-notes.md
       - name: Publish five verified release assets
         if: steps.release.outputs.exists == 'false'
         env:
@@ -73,6 +83,6 @@ jobs:
             assets+=("$path")
           done
           gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Sunset Developer Hub $TAG" --notes-file "docs/releases/$TAG.md" --draft
+            --title "Sunset Developer Hub $TAG" --notes-file dist/release-notes.md --draft
           test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" -eq 5
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
