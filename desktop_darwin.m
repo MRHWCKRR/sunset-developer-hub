@@ -1,0 +1,144 @@
+//go:build darwin && cgo
+
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+
+@interface SunsetController : NSObject <NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate>
+@property (strong) NSWindow *window;
+@property (strong) WKWebView *web;
+@property (strong) NSURL *startURL;
+@end
+
+@implementation SunsetController
+
+- (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    NSApplication *app = NSApplication.sharedApplication;
+    NSMenu *menuBar = [[NSMenu alloc] init];
+    NSMenuItem *appItem = [[NSMenuItem alloc] init];
+    [menuBar addItem:appItem];
+    NSMenu *appMenu = [[NSMenu alloc] initWithTitle:@"Sunset Developer Hub"];
+    [appMenu addItemWithTitle:@"About Sunset Developer Hub" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [appMenu addItem:[NSMenuItem separatorItem]];
+    [appMenu addItemWithTitle:@"Hide Sunset Developer Hub" action:@selector(hide:) keyEquivalent:@"h"];
+    [appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"].keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    [appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+    [appMenu addItem:[NSMenuItem separatorItem]];
+    [appMenu addItemWithTitle:@"Quit Sunset Developer Hub" action:@selector(terminate:) keyEquivalent:@"q"];
+    appItem.submenu = appMenu;
+    NSMenuItem *editItem = [[NSMenuItem alloc] init];
+    [menuBar addItem:editItem];
+    NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editMenu addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
+    [editMenu addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    [editMenu addItem:[NSMenuItem separatorItem]];
+    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    editItem.submenu = editMenu;
+    NSMenuItem *windowItem = [[NSMenuItem alloc] init];
+    [menuBar addItem:windowItem];
+    NSMenu *windowMenu = [[NSMenu alloc] initWithTitle:@"Window"];
+    [windowMenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    [windowMenu addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
+    [windowMenu addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+    windowItem.submenu = windowMenu;
+    app.mainMenu = menuBar;
+    app.windowsMenu = windowMenu;
+
+    WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
+    // Native shell is an offline, local workspace. Extension state is persisted by Go.
+    config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+    self.web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+    self.web.navigationDelegate = self;
+    self.web.UIDelegate = self;
+    self.web.underPageBackgroundColor = [NSColor colorWithSRGBRed:0.067 green:0.078 blue:0.098 alpha:1];
+    NSRect available = NSScreen.mainScreen.visibleFrame;
+    NSRect frame = NSMakeRect(0, 0, MIN(1440, available.size.width - 40), MIN(900, available.size.height - 40));
+    self.window = [[NSWindow alloc] initWithContentRect:frame
+                                             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                               backing:NSBackingStoreBuffered defer:NO];
+    self.window.title = @"Sunset Developer Hub";
+    self.window.contentMinSize = NSMakeSize(900, 600);
+    self.window.contentView = self.web;
+    self.window.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
+    self.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    [self.window center];
+    [self.window makeKeyAndOrderFront:nil];
+    [self.web loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+    [app activateIgnoringOtherApps:YES];
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender { return YES; }
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
+    [self.window makeKeyAndOrderFront:nil];
+    return YES;
+}
+
+- (BOOL)isLocalURL:(NSURL *)url {
+    return [url.scheme isEqualToString:@"http"] && [url.host isEqualToString:self.startURL.host] && [url.port isEqual:self.startURL.port];
+}
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    NSURL *url = action.request.URL;
+    // Only the per-run loopback origin is navigable. Downloaded blobs are generated by the UI.
+    if ([self isLocalURL:url]) {
+        decisionHandler(action.shouldPerformDownload ? WKNavigationActionPolicyDownload : WKNavigationActionPolicyAllow);
+    } else if ([url.scheme isEqualToString:@"blob"] && action.shouldPerformDownload &&
+               [url.absoluteString hasPrefix:[NSString stringWithFormat:@"blob:http://%@:%@/",self.startURL.host,self.startURL.port]]) {
+        decisionHandler(WKNavigationActionPolicyDownload);
+    } else {
+        decisionHandler(WKNavigationActionPolicyCancel);
+    }
+}
+
+- (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)action didBecomeDownload:(WKDownload *)download {
+    download.delegate = self;
+}
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)response didBecomeDownload:(WKDownload *)download {
+    download.delegate = self;
+}
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)suggestedFilename completionHandler:(void (^)(NSURL *destination))completionHandler {
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = suggestedFilename.lastPathComponent ?: @"sunset-export.json";
+    panel.canCreateDirectories = YES;
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        completionHandler(result == NSModalResponseOK ? panel.URL : nil);
+    }];
+}
+- (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(NSData *)resumeData {
+    if (error.code == NSUserCancelledError || error.code == NSURLErrorCancelled) return;
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = @"Export could not be saved";
+    alert.informativeText = error.localizedDescription;
+    [alert beginSheetModalForWindow:self.window completionHandler:nil];
+}
+
+- (void)webView:(WKWebView *)webView runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *URLs))completionHandler {
+    if (![self isLocalURL:frame.request.URL]) { completionHandler(nil); return; }
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    panel.allowsMultipleSelection = parameters.allowsMultipleSelection;
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        completionHandler(result == NSModalResponseOK ? panel.URLs : nil);
+    }];
+}
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
+    return nil; // No popups or other-origin windows.
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    [webView loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+}
+@end
+
+void sunset_run(const char *url) {
+    @autoreleasepool {
+        NSApplication *app = NSApplication.sharedApplication;
+        [app setActivationPolicy:NSApplicationActivationPolicyRegular];
+        SunsetController *controller = [[SunsetController alloc] init];
+        controller.startURL = [NSURL URLWithString:[NSString stringWithUTF8String:url]];
+        app.delegate = controller;
+        [app run];
+        app.delegate = nil;
+    }
+}

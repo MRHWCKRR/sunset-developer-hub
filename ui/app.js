@@ -6,8 +6,8 @@ const nav=[['WORKSPACE',[['Simulator','▣'],['App studio','⌘'],['Extensions',
 const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
 async function api(path,options={}){let r=await fetch('/api/'+path,{...options,headers:{'X-Sunset-Token':token,...options.headers}});let j=await r.json();if(!r.ok)throw Error(j.error||'Native request failed');return j}
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3500)}
-function dl(filename,contents,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([contents],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function exportDiag(){dl('sunset-diagnostics.json',JSON.stringify({hub:'0.1.0',profile:state.profile,simulated:{...state},real:{connected,serial:serialLines}},null,2));notify('Diagnostics exported locally')}
+function dl(filename,contents,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([contents],{type}));a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function exportDiag(){dl('sunset-diagnostics.json',JSON.stringify({hub:'0.1.1',profile:state.profile,simulated:{...state},real:{connected,serial:serialLines}},null,2));notify('Diagnostics export requested')}
 function panel(title,body,tail='',className=''){return '<section class="panel '+className+'"><div class="panelhead"><h2>'+title+'</h2>'+tail+'</div><div class="panelbody">'+body+'</div></section>'}
 function act(label,action,cls='',extra=''){return '<button class="'+cls+'" data-action="'+action+'" '+extra+'>'+label+'</button>'}
 function heading(title,sub,actions=''){return '<div class="heading"><div><h1>'+title+'</h1><p>'+sub+'</p></div><div class="actions">'+actions+'</div></div>'}

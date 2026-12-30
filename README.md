@@ -1,9 +1,11 @@
-# Sunset Developer Hub 0.1.0
+# Sunset Developer Hub 0.1.1
 
-Windows-first, offline portable desktop workstation for Sunset. The executable contains the full application and uses the Windows system WebView2 runtime; no Node, Go or Python installation is needed for simulation or serial monitoring. This release uses Go + WebView2 rather than Tauri because the development host is macOS and a portable Windows binary can be cross-built without MSVC/Rust. The UI and backend are platform-neutral; only the native window adapter is Windows-specific. macOS/Linux currently have browser development mode, not native distribution builds.
+Cross-platform, offline portable desktop workstation for Sunset. The executable contains the full application and uses the Windows system WebView2 runtime; no Node, Go or Python installation is needed for simulation or serial monitoring. This release uses Go + WebView2 rather than Tauri because the development host is macOS and a portable Windows binary can be cross-built without MSVC/Rust. The UI and backend are platform-neutral; Native adapters use WebView2 on Windows and Cocoa/WKWebView on macOS. Linux still has browser development mode.
 
 ## Run
 Download the Windows x64 executable and launch it. Windows 10/11 with Microsoft Edge WebView2 Runtime required (normally already installed). The binary is unsigned; Windows may present a publisher warning. Verify the supplied SHA-256 before running. It does not require administrator access. No remote service, account or AI usage required. Extensions are saved in the user's configuration directory.
+
+On macOS 13+, extract the Apple Silicon or Universal ZIP and open Sunset Developer Hub.app. No external runtime is required. The app is ad-hoc signed, not Apple-notarized; macOS may require explicit local approval in System Settings > Privacy & Security. For ESP32 programming, esptool must be installed separately and visible in PATH.
 
 ## First release
 - Behavioral Sunset OS simulator, CYD 480x320 and custom 1280x720 profiles, clickable touch UI, directional/selection/home/back/power/volume controls and keyboard navigation.
@@ -30,17 +32,24 @@ Windows PowerShell x64 portable build:
 $env:GOOS="windows"
 $env:GOARCH="amd64"
 $env:CGO_ENABLED="0"
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.0-win-x64.exe .
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o Sunset-Developer-Hub-0.1.1-win-x64.exe .
 ```
 
-On macOS/Linux: run `go run . -browser` to start the locally authenticated backend and open the default browser. Stop it with Ctrl+C. Serial enumeration depends on OS drivers and permissions.
+macOS native app bundle (install Xcode Command Line Tools first):
+
+```sh
+./scripts/build-macos.sh arm64
+./scripts/build-macos.sh universal
+```
+
+On macOS/Linux, for browser development mode: run `go run . -browser` to start the locally authenticated backend and open the default browser. Stop it with Ctrl+C. Serial enumeration depends on OS drivers and permissions.
 
 ## Architecture
 - `ui/model.js`: pure virtual hardware/state transitions and SDK manifest validation, no native API calls.
 - `ui/app.js`: UI, user intent, native bridge API; all external content rendered as escaped text.
 - `internal/bridge`: real serial and optional esptool subprocess, port validation, bounded buffers, local persistence. No generic shell command endpoint.
 - `main.go`: embedded assets, random loopback port and random per-run token, origin/host checks, static CSP.
-- `desktop_windows.go`: WebView2 adapter; `desktop_other.go`: browser development adapter. Future native macOS/Linux adapters can use WKWebView/WebKitGTK or a cross-platform shell while keeping UI/bridge intact.
+- `desktop_windows.go`: WebView2 adapter; `desktop_other.go`: browser development adapter. `desktop_darwin.go` / `desktop_darwin.m`: native Cocoa/WKWebView, including local file picking and export save sheets. A future Linux adapter can use WebKitGTK.
 - `tests/`: deterministic frontend tests; Go backend tests cover local token/origin/host checks and firmware input validation.
 
 ## Engineering references

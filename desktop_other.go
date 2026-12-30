@@ -9,7 +9,6 @@ import (
 	"runtime"
 )
 
-func desktopRun(url string) { browserRun(url) }
 func browserRun(url string) {
 	if os.Getenv("SUNSET_NO_OPEN") != "1" {
 		tool := "xdg-open"
